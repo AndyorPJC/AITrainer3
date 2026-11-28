@@ -78,11 +78,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   border-bottom:.5px solid rgba(20,30,60,.10);z-index:5;
 }
 .hb{
-  width:44px;height:32px;display:flex;align-items:center;justify-content:center;
-  color:#2F6BFF;border-radius:9px;flex:none;
+  width:44px;height:38px;display:flex;align-items:center;justify-content:center;
+  color:#2F6BFF;border-radius:11px;flex:none;background:#EBEEF5;
 }
-.hb:active{background:rgba(47,107,255,.10)}
-.hb svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hb:active{background:#DDE3EF}
+.hb svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .seg{flex:1;display:flex;justify-content:center;min-width:0}
 .sw{display:flex;background:#EBEEF5;border-radius:9px;padding:2px;gap:2px}
 .sw button{
@@ -95,7 +95,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .frames iframe{
   position:absolute;inset:0;width:100%;height:100%;border:0;
   visibility:hidden;opacity:0;pointer-events:none;
-  padding-bottom:env(safe-area-inset-bottom,0px);background:transparent;
+  background:transparent;
 }
 .frames iframe.on{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
 </style>
@@ -186,6 +186,30 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
     }
   }
 
+  // iframe 里的 env(safe-area-inset-bottom) 在不同 iOS 上可能是 0，也可能继承外层值，
+  // 所以这里只补「外层 − 内层」的差额，保证标签栏下方只留一份安全区
+  function measureInset(doc) {
+    var probe = doc.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+    doc.documentElement.appendChild(probe);
+    var h = probe.getBoundingClientRect().height;
+    doc.documentElement.removeChild(probe);
+    return Math.round(h);
+  }
+
+  function applyInsets(id) {
+    var f = document.getElementById('f-' + id);
+    if (!f) return;
+    try {
+      var doc = f.contentDocument;
+      if (!doc || !doc.documentElement) return;
+      var outer = measureInset(document);
+      var inner = measureInset(doc);
+      var extra = Math.max(0, outer - inner);
+      doc.documentElement.style.setProperty('--sab', extra + 'px');
+    } catch (e) {}
+  }
+
   // 让底部安全区色带与当前应用背景一致
   function syncBackground(id) {
     var f = document.getElementById('f-' + id);
@@ -209,10 +233,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
       if (k === id) {
         if (!f.dataset.loaded) {
           f.dataset.loaded = '1';
-          f.addEventListener('load', function () { syncBackground(k); });
+          f.addEventListener('load', function () { applyInsets(k); syncBackground(k); });
           f.src = APPS[k].src;
         }
         f.classList.add('on');
+        applyInsets(k);
       } else {
         f.classList.remove('on');
       }
@@ -249,6 +274,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && current) goHome();
+  });
+  window.addEventListener('resize', function () {
+    if (current) applyInsets(current);
   });
 
   var last = read(STORE_KEY);

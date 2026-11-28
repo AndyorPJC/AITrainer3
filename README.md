@@ -161,6 +161,11 @@ AITrainer3-unsigned.ipa
 
 改完 `git push`，Actions 会自动重新编译，再去 Artifacts 下载新的 IPA 覆盖安装即可。
 
+> **替换 `app-a.html` / `app-b.html` 时注意**：这两个页面在 iframe 里运行，底部安全区用的是
+> `calc(env(safe-area-inset-bottom,0px) + var(--sab,0px))`，`--sab` 由 `index.html` 动态算好再注入。
+> 如果新文件里没有 `var(--sab,0px)`，底部标签栏会贴到屏幕最下沿（Home 指示条压住文字）；
+> 反之如果在外层 iframe 上再加 `padding-bottom`，就会空出两条安全区（多一条白边）。
+
 ---
 
 ## 六、常见问题
