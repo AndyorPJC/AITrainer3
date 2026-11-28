@@ -1,11 +1,9 @@
 import UIKit
 import WebKit
-import UniformTypeIdentifiers
 
 final class WebViewController: UIViewController {
 
     private var webView: WKWebView!
-    private var pendingFileCompletion: (([URL]?) -> Void)?
     private var pendingExportURL: URL?
     private var errorView: UIView?
 
@@ -228,33 +226,9 @@ extension WebViewController: WKUIDelegate {
         present(controller, animated: true)
     }
 
-    func webView(_ webView: WKWebView,
-                 runOpenPanelWith parameters: WKOpenPanelParameters,
-                 initiatedByFrame frame: WKFrameInfo,
-                 completionHandler: @escaping ([URL]?) -> Void) {
-        pendingFileCompletion = completionHandler
-
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.json, .plainText, .data],
-                                                    asCopy: true)
-        picker.allowsMultipleSelection = parameters.allowsMultipleSelection
-        picker.delegate = self
-        present(picker, animated: true)
-    }
-}
-
-// MARK: - UIDocumentPickerDelegate
-
-extension WebViewController: UIDocumentPickerDelegate {
-
-    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        pendingFileCompletion?(urls)
-        pendingFileCompletion = nil
-    }
-
-    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        pendingFileCompletion?(nil)
-        pendingFileCompletion = nil
-    }
+    // 说明：iOS 的 WKWebView 原生支持 <input type="file">（点击后会弹出系统「文件」选择器），
+    // 无需实现 runOpenPanelWith。该代理方法依赖的 WKOpenPanelParameters 在 iOS 18.4 才引入，
+    // 为了让 App 兼容 iOS 15+，这里刻意不实现。
 }
 
 // MARK: - WKDownloadDelegate

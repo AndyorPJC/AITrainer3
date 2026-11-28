@@ -10,6 +10,10 @@ on:
       - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+  statuses: write
+
 jobs:
   build:
     name: Build unsigned IPA
@@ -45,7 +49,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee build.log
 
       - name: Verify bundled web assets
         working-directory: ios
@@ -75,3 +79,26 @@ jobs:
           path: ios/AITrainer3-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+
+      # 失败时把关键报错写进提交状态，方便不看网页也能定位问题
+      - name: Report failure
+        if: failure()
+        working-directory: ios
+        run: |
+          MSG=$(grep -m 3 -E "error:" build.log 2>/dev/null | head -3 | tr '\n' ' ' | tr -s ' ' | cut -c1-130)
+          if [ -z "$MSG" ]; then MSG="xcodebuild failed, see build-log artifact"; fi
+          echo "::error title=Build failed::$MSG"
+          curl -sS -X POST \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/statuses/${{ github.sha }}" \
+            -d "$(jq -nc --arg d "$MSG" '{state:"failure",description:$d,context:"xcodebuild"}')" || true
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ios/build.log
+          if-no-files-found: ignore
+          retention-days: 7
