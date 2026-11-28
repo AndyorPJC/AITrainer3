@@ -1,0 +1,77 @@
+name: Build iOS IPA
+
+# 在 GitHub 的 macOS 云机器上编译，产出未签名 IPA
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'www/**'
+      - 'ios/**'
+      - '.github/workflows/build-ipa.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Build app (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project AITrainer3.xcodeproj \
+            -target AITrainer3 \
+            -configuration Release \
+            -sdk iphoneos \
+            CONFIGURATION_BUILD_DIR="$PWD/build/Release-iphoneos" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Verify bundled web assets
+        working-directory: ios
+        run: |
+          APP="build/Release-iphoneos/AITrainer3.app"
+          ls -la "$APP" | head -30
+          test -f "$APP/www/index.html" || { echo "缺少 www/index.html"; exit 1; }
+          test -f "$APP/www/app-a.html" || { echo "缺少 www/app-a.html"; exit 1; }
+          test -f "$APP/www/app-b.html" || { echo "缺少 www/app-b.html"; exit 1; }
+          echo "网页资源已打包进 App"
+
+      - name: Package IPA
+        working-directory: ios
+        run: |
+          APP="build/Release-iphoneos/AITrainer3.app"
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry ../AITrainer3-unsigned.ipa Payload
+          cd ..
+          ls -lh AITrainer3-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AITrainer3-unsigned-ipa
+          path: ios/AITrainer3-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

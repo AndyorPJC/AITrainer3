@@ -1,0 +1,11 @@
+# Xcode / 构建产物
+ios/AITrainer3.xcodeproj/
+ios/build/
+ios/out/
+ios/*.ipa
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# macOS
+.DS_Store

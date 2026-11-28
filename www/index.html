@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F2F4F9">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="AI训练师三级">
+<meta name="description" content="人工智能训练师三级 离线刷题系统，1081 道题，完全离线可用。">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>人工智能训练师三级 · 离线题库</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+  background:#F2F4F9;color:#141821;overflow:hidden;
+  -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.hidden{display:none!important}
+
+/* ---------- 首页 ---------- */
+#home{
+  height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:calc(env(safe-area-inset-top,0px) + 26px) 18px calc(env(safe-area-inset-bottom,0px) + 28px);
+  background:radial-gradient(120% 60% at 50% 0%,#E8EEFF 0%,#F2F4F9 55%,#F2F4F9 100%);
+}
+.hero{text-align:center;padding:6px 0 26px}
+.hero img{
+  width:92px;height:92px;border-radius:22px;display:block;margin:0 auto 15px;
+  box-shadow:0 10px 26px rgba(47,107,255,.28),0 2px 6px rgba(20,30,60,.10);
+}
+.hero h1{margin:0 0 7px;font-size:23px;font-weight:700;letter-spacing:-.4px}
+.hero p{margin:0;font-size:13px;color:#7A8397;letter-spacing:.2px}
+
+.cards{display:flex;flex-direction:column;gap:11px}
+.card{
+  display:flex;align-items:center;gap:14px;width:100%;text-align:left;
+  background:#fff;border-radius:18px;padding:13px 14px;
+  box-shadow:0 1px 2px rgba(20,30,60,.05),0 8px 22px rgba(20,30,60,.055);
+  transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s ease;
+  position:relative;overflow:hidden;
+}
+.card:active{transform:scale(.972);box-shadow:0 1px 2px rgba(20,30,60,.06),0 4px 12px rgba(20,30,60,.06)}
+.tile{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;flex:none;color:#fff}
+.tile svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tile-a{background:linear-gradient(140deg,#5C95FF,#2F6BFF);box-shadow:0 6px 14px rgba(47,107,255,.30)}
+.tile-b{background:linear-gradient(140deg,#3A4A73,#161F38);box-shadow:0 6px 14px rgba(22,31,56,.28)}
+.card .txt{min-width:0;flex:1}
+.card b{display:block;font-size:15.5px;font-weight:650;letter-spacing:.1px}
+.card em{display:block;font-style:normal;font-size:12.5px;color:#7A8397;margin-top:3px;line-height:1.35}
+.chev{flex:none;color:#C7CDD9;font-size:20px;line-height:1;margin-left:2px;transform:translateY(-1px)}
+.tag{
+  position:absolute;top:9px;right:11px;font-size:10px;color:#2F6BFF;
+  background:#EAF1FF;border-radius:6px;padding:1px 6px;font-weight:600;letter-spacing:.3px
+}
+.note{
+  margin-top:20px;padding:13px 15px;border-radius:14px;
+  background:rgba(255,255,255,.62);border:.5px solid rgba(20,30,60,.05);
+  font-size:12px;line-height:1.75;color:#7A8397;
+}
+.note b{color:#5A6478;font-weight:600}
+.foot{text-align:center;margin-top:18px;font-size:11px;color:#AEB6C6;letter-spacing:.4px}
+
+/* ---------- 应用容器 ---------- */
+#stage{position:fixed;inset:0;display:none;flex-direction:column;background:#F2F4F9}
+#stage.on{display:flex}
+.bar{
+  flex:none;display:flex;align-items:center;
+  padding:calc(env(safe-area-inset-top,0px) + 5px) 8px 5px;
+  background:rgba(255,255,255,.93);
+  -webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);
+  border-bottom:.5px solid rgba(20,30,60,.10);z-index:5;
+}
+.hb{
+  width:44px;height:32px;display:flex;align-items:center;justify-content:center;
+  color:#2F6BFF;border-radius:9px;flex:none;
+}
+.hb:active{background:rgba(47,107,255,.10)}
+.hb svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.seg{flex:1;display:flex;justify-content:center;min-width:0}
+.sw{display:flex;background:#EBEEF5;border-radius:9px;padding:2px;gap:2px}
+.sw button{
+  font-size:13px;color:#5B6478;padding:4px 15px;border-radius:7px;
+  white-space:nowrap;transition:background .18s,color .18s;letter-spacing:.2px
+}
+.sw button.on{background:#fff;color:#141821;font-weight:600;box-shadow:0 1px 3px rgba(20,30,60,.16)}
+.ghost{width:44px;flex:none}
+.frames{flex:1;position:relative;min-height:0;background:#F2F4F9}
+.frames iframe{
+  position:absolute;inset:0;width:100%;height:100%;border:0;
+  visibility:hidden;opacity:0;pointer-events:none;
+  padding-bottom:env(safe-area-inset-bottom,0px);background:transparent;
+}
+.frames iframe.on{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
+</style>
+</head>
+<body>
+
+<!-- ============ 首页 ============ -->
+<div id="home">
+  <div class="hero">
+    <img src="icons/icon-180.png" alt="人工智能训练师三级">
+    <h1>人工智能训练师三级</h1>
+    <p>离线题库 1081 题 · 进度自动保存</p>
+  </div>
+
+  <div class="cards">
+    <button class="card" data-app="a">
+      <span class="tile tile-a">
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 4v16M12 9.5h4.5M12 14h3"/></svg>
+      </span>
+      <span class="txt">
+        <b>新版界面</b>
+        <em>卡片式首页 · 顺序练习 / 背题 / 模考</em>
+      </span>
+      <span class="chev">›</span>
+      <span class="tag hidden" data-tag="a">上次使用</span>
+    </button>
+
+    <button class="card" data-app="b">
+      <span class="tile tile-b">
+        <svg viewBox="0 0 24 24"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/><path d="M3 21h18"/></svg>
+      </span>
+      <span class="txt">
+        <b>经典界面</b>
+        <em>仪表盘首页 · 今日目标 / 错题重练</em>
+      </span>
+      <span class="chev">›</span>
+      <span class="tag hidden" data-tag="b">上次使用</span>
+    </button>
+  </div>
+
+  <div class="note">
+    <b>全部题目已内置，断网也能做题。</b><br>
+    学习记录只保存在本机，不会上传。卸载 App 会清除记录，建议定期在应用内「我的 / 设置 → 导出学习记录」备份成 JSON 文件。
+  </div>
+
+  <div class="foot">v1.0 · 离线版</div>
+</div>
+
+<!-- ============ 应用容器 ============ -->
+<div id="stage">
+  <div class="bar">
+    <button class="hb" id="btnHome" aria-label="返回首页">
+      <svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
+    </button>
+    <div class="seg">
+      <div class="sw">
+        <button data-app="a">新版</button>
+        <button data-app="b">经典</button>
+      </div>
+    </div>
+    <span class="ghost"></span>
+  </div>
+  <div class="frames" id="frames">
+    <iframe id="f-a" title="新版界面" src="about:blank"></iframe>
+    <iframe id="f-b" title="经典界面" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var APPS = {
+    a: { src: 'app-a.html', name: '新版界面', bg: '#F3F5F9' },
+    b: { src: 'app-b.html', name: '经典界面', bg: '#f2f5fb' }
+  };
+  var STORE_KEY = 'shell:lastApp';
+  var current = null;
+  var framesEl = document.getElementById('frames');
+
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  function markLast(id) {
+    var tags = document.querySelectorAll('[data-tag]');
+    for (var i = 0; i < tags.length; i++) {
+      tags[i].classList.toggle('hidden', tags[i].getAttribute('data-tag') !== id);
+    }
+  }
+
+  // 让底部安全区色带与当前应用背景一致
+  function syncBackground(id) {
+    var f = document.getElementById('f-' + id);
+    var bg = null;
+    try {
+      var doc = f.contentDocument;
+      if (doc && doc.body) {
+        var c = getComputedStyle(doc.body).backgroundColor;
+        if (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') bg = c;
+      }
+    } catch (e) {}
+    framesEl.style.background = bg || APPS[id].bg;
+  }
+
+  function openApp(id) {
+    if (!APPS[id]) return;
+    current = id;
+
+    Object.keys(APPS).forEach(function (k) {
+      var f = document.getElementById('f-' + k);
+      if (k === id) {
+        if (!f.dataset.loaded) {
+          f.dataset.loaded = '1';
+          f.addEventListener('load', function () { syncBackground(k); });
+          f.src = APPS[k].src;
+        }
+        f.classList.add('on');
+      } else {
+        f.classList.remove('on');
+      }
+    });
+
+    document.getElementById('home').classList.add('hidden');
+    document.getElementById('stage').classList.add('on');
+
+    var segs = document.querySelectorAll('.sw button');
+    for (var i = 0; i < segs.length; i++) {
+      segs[i].classList.toggle('on', segs[i].getAttribute('data-app') === id);
+    }
+    markLast(id);
+    store(STORE_KEY, id);
+    if (history.replaceState) history.replaceState(null, '', '#' + id);
+  }
+
+  function goHome() {
+    document.getElementById('stage').classList.remove('on');
+    document.getElementById('home').classList.remove('hidden');
+    document.getElementById('home').scrollTop = 0;
+    current = null;
+    if (history.replaceState) history.replaceState(null, '', '#');
+  }
+
+  document.getElementById('home').addEventListener('click', function (e) {
+    var card = e.target.closest ? e.target.closest('.card') : null;
+    if (card) openApp(card.getAttribute('data-app'));
+  });
+  document.getElementById('btnHome').addEventListener('click', goHome);
+  document.querySelector('.sw').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (b) openApp(b.getAttribute('data-app'));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && current) goHome();
+  });
+
+  var last = read(STORE_KEY);
+  if (last && APPS[last]) markLast(last);
+
+  var hash = (location.hash || '').replace('#', '');
+  if (APPS[hash]) openApp(hash);
+
+  // PWA 离线缓存（仅在 https 环境下注册，App 内无需）
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
