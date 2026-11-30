@@ -17,9 +17,10 @@ permissions:
 jobs:
   build:
     name: Build unsigned IPA
-    # macos-15 这段时间排队严重（15 分钟拿不到机器会被系统取消，steps=0），
-    # macos-14 池子相对空闲；两者都能编 iOS 15 目标。
-    runs-on: macos-14
+    # 必须用 macos-15：macos-14 会被解析成 macos-14-arm64-us-default，
+    # 当前账号区域不支持该配置，会直接报 "configuration ... is not supported"。
+    # 若遇到 job 排队 15 分钟后被 cancelled（steps=0），重新 Re-run 即可，与代码无关。
+    runs-on: macos-15
     timeout-minutes: 30
 
     steps:
