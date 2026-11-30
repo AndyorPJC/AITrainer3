@@ -318,7 +318,7 @@ extension WebViewController: WKNavigationDelegate {
 
     private func failingURL(in error: NSError) -> URL? {
         if let url = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL { return url }
-        if let string = error.userInfo[NSURLErrorFailingURLStringKey] as? String {
+        if let string = error.userInfo[NSURLErrorFailingURLStringErrorKey] as? String {
             return URL(string: string)
         }
         return nil
