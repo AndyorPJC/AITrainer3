@@ -6,6 +6,8 @@ final class WebViewController: UIViewController {
     private var webView: WKWebView!
     private var pendingExportURL: URL?
     private var errorView: UIView?
+    /// 本地服务恢复期间的自动重试次数（限制次数，避免无限刷新）
+    private var autoRetryCount = 0
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
     override var prefersStatusBarHidden: Bool { false }
@@ -40,20 +42,64 @@ final class WebViewController: UIViewController {
         view.addSubview(webView)
         self.webView = webView
 
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(appDidBecomeActive),
+                                               name: UIApplication.didBecomeActiveNotification,
+                                               object: nil)
+
         loadShell()
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     // MARK: - Loading
 
     private func loadShell() {
-        guard let port = LocalWebServer.shared.start(),
+        guard let port = LocalWebServer.shared.ensureRunning(),
               let url = URL(string: "http://127.0.0.1:\(port)/index.html") else {
-            showError("本地题库服务启动失败，请重新打开 App。")
+            scheduleAutoRetry()
             return
         }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("AITrainer3/1.0", forHTTPHeaderField: "User-Agent")
         webView.load(request)
+    }
+
+    /// App 长时间在后台时，iOS 可能回收本地监听 socket；回到前台先重建再决定是否重载页面。
+    @objc private func appDidBecomeActive() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let port = LocalWebServer.shared.ensureRunning()
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                guard port != nil else {
+                    self.showError("本地题库服务未能启动，请点「重新加载」。")
+                    return
+                }
+                if self.errorView != nil {
+                    self.autoRetryCount = 0
+                    self.hideError()
+                    self.loadShell()
+                    return
+                }
+                // 内容进程或页面在后台被回收时，这里能兜住「白页没有反应」的情况
+                self.probePage()
+            }
+        }
+    }
+
+    private func probePage() {
+        webView.evaluateJavaScript("(function(){try{return document.body?document.body.children.length:0}catch(e){return 0}})()") { [weak self] value, _ in
+            guard let self = self else { return }
+            let count = (value as? NSNumber)?.intValue ?? 0
+            if count == 0 { self.loadShell() }
+        }
+    }
+
+    private func hideError() {
+        errorView?.removeFromSuperview()
+        errorView = nil
     }
 
     private func showError(_ message: String) {
@@ -99,9 +145,31 @@ final class WebViewController: UIViewController {
     }
 
     @objc private func retry() {
-        errorView?.removeFromSuperview()
-        errorView = nil
+        autoRetryCount = 0
+        hideError()
         loadShell()
+    }
+
+    /// 本地服务刚被重建时第一次请求可能仍然失败，做几次退避的自动重试，
+    /// 避免用户看到 127.0.0.1 错误页后只能杀进程。
+    private func scheduleAutoRetry() {
+        guard autoRetryCount < 4 else {
+            showError("本地题库加载失败，请点「重新加载」。")
+            return
+        }
+        autoRetryCount += 1
+        let delay = 0.4 * Double(autoRetryCount)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self = self else { return }
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let port = LocalWebServer.shared.ensureRunning()
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    if port != nil { self.loadShell() }
+                    else { self.scheduleAutoRetry() }
+                }
+            }
+        }
     }
 
     // MARK: - Export helpers
@@ -176,16 +244,48 @@ extension WebViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        let nsError = error as NSError
-        // 页面内跳转被取消属于正常现象
-        if nsError.code == NSURLErrorCancelled { return }
-        showError("题库加载失败：\(nsError.localizedDescription)")
+        handleNavigationFailure(error)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        handleNavigationFailure(error)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        autoRetryCount = 0
+        hideError()
+    }
+
+    /// WKWebView 的内容进程会在内存紧张 / 长时间后台后被系统回收，
+    /// 此时页面只剩一片白，必须主动重新加载。
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        loadShell()
+    }
+
+    private func handleNavigationFailure(_ error: Error) {
         let nsError = error as NSError
+        // 页面内跳转被取消属于正常现象
         if nsError.code == NSURLErrorCancelled { return }
-        showError("题库加载失败：\(nsError.localizedDescription)")
+
+        // iframe（app-a / app-b）里的失败交给网页自己重试；
+        // 只有外壳页面失败才需要走原生兜底，否则会把整个界面盖住。
+        if let url = failingURL(in: nsError), !isShellURL(url) { return }
+
+        scheduleAutoRetry()
+    }
+
+    private func failingURL(in error: NSError) -> URL? {
+        if let url = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL { return url }
+        if let string = error.userInfo[NSURLErrorFailingURLStringKey] as? String {
+            return URL(string: string)
+        }
+        return nil
+    }
+
+    private func isShellURL(_ url: URL) -> Bool {
+        guard let host = url.host, host == "127.0.0.1" || host == "localhost" else { return false }
+        let last = url.lastPathComponent
+        return last.isEmpty || last == "index.html"
     }
 }
 

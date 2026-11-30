@@ -98,6 +98,23 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   background:transparent;
 }
 .frames iframe.on{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
+
+/* ---------- 本地服务恢复提示 ---------- */
+#boot{
+  position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  padding:24px;background:#F2F4F9;
+}
+#boot.hidden{display:none}
+.boot-card{text-align:center;max-width:300px}
+.boot-spin{
+  width:26px;height:26px;margin:0 auto 14px;border-radius:50%;
+  border:3px solid #D8DFEC;border-top-color:#2F6BFF;
+  animation:spin .9s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+#boot p{margin:0 0 14px;font-size:13.5px;line-height:1.65;color:#5B6478}
+#bootRetry{font-size:14px;font-weight:600;color:#2F6BFF;background:#E8EFFF;border-radius:10px;padding:8px 22px}
+#bootRetry:active{background:#DAE6FF}
 </style>
 </head>
 <body>
@@ -164,17 +181,27 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   </div>
 </div>
 
+<div id="boot" class="hidden">
+  <div class="boot-card">
+    <div class="boot-spin"></div>
+    <p id="bootMsg">正在恢复本地题库…</p>
+    <button id="bootRetry">重试</button>
+  </div>
+</div>
+
 <script>
 (function () {
   'use strict';
 
   var APPS = {
-    a: { src: 'app-a.html', name: '新版界面', bg: '#F3F5F9' },
-    b: { src: 'app-b.html', name: '经典界面', bg: '#f2f5fb' }
+    a: { src: 'app-a.html', name: '新版界面', bg: '#F3F5F9', marker: '#app' },
+    b: { src: 'app-b.html', name: '经典界面', bg: '#f2f5fb', marker: '#app' }
   };
   var STORE_KEY = 'shell:lastApp';
   var current = null;
   var framesEl = document.getElementById('frames');
+  var bootTimer = null;
+  var recovering = false;
 
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -224,24 +251,147 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
     framesEl.style.background = bg || APPS[id].bg;
   }
 
+  // ---------- 本地服务健康检查 ----------
+  // 后台停留久了，App 内的本地 HTTP 服务可能被系统回收；一旦请求失败，
+  // iframe 会停在浏览器自带的 127.0.0.1 错误页（表现为白屏），这里统一兜底恢复。
+
+  function ping(cb) {
+    var x = new XMLHttpRequest(), done = false;
+    function fin(ok) { if (done) return; done = true; cb(ok); }
+    try {
+      x.open('HEAD', 'index.html?ping=' + Date.now(), true);
+      x.timeout = 2500;
+      x.onload = function () { fin(x.status >= 200 && x.status < 400); };
+      x.onerror = function () { fin(false); };
+      x.ontimeout = function () { fin(false); };
+      x.send();
+      setTimeout(function () { fin(false); }, 3000);
+    } catch (e) { fin(false); }
+  }
+
+  function boot(show, msg) {
+    var el = document.getElementById('boot');
+    if (!el) return;
+    if (msg) document.getElementById('bootMsg').textContent = msg;
+    el.classList.toggle('hidden', !show);
+  }
+
+  function bootSoon() {
+    if (bootTimer) clearTimeout(bootTimer);
+    // 加载很快时不闪提示；超过 450ms 还没好才显示
+    bootTimer = setTimeout(function () {
+      if (!frameReady(current)) boot(true, '正在恢复本地题库…');
+    }, 450);
+  }
+
+  function frameEl(id) { return document.getElementById('f-' + id); }
+
+  function markerPresent(id) {
+    var f = frameEl(id);
+    if (!f) return false;
+    try {
+      var d = f.contentDocument;
+      return !!(d && d.querySelector(APPS[id].marker));
+    } catch (e) { return false; }
+  }
+
+  function frameReady(id) {
+    var f = frameEl(id);
+    return !!f && f.dataset.ok === '1' && markerPresent(id);
+  }
+
+  function loadFrame(id, attempt) {
+    var f = frameEl(id), app = APPS[id];
+    if (!f) return;
+    attempt = attempt || 0;
+    f.dataset.ok = '';
+    var fired = false;
+    var guard = setTimeout(function () {
+      if (fired) return;
+      fired = true;
+      retryFrame(id, attempt);
+    }, 8000);
+
+    function onload() {
+      if (fired) return;
+      fired = true;
+      clearTimeout(guard);
+      f.removeEventListener('load', onload);
+      if (markerPresent(id)) {
+        f.dataset.ok = '1';
+        applyInsets(id);
+        if (id === current) {
+          syncBackground(id);
+          boot(false);
+          preloadOther(id);
+        }
+        return;
+      }
+      retryFrame(id, attempt);
+    }
+    f.addEventListener('load', onload);
+    f.src = app.src + '?r=' + attempt + '&t=' + Date.now();
+  }
+
+  function retryFrame(id, attempt) {
+    if (attempt < 2) {
+      setTimeout(function () { loadFrame(id, attempt + 1); }, 300);
+      return;
+    }
+    if (id === current) { boot(true, '正在恢复本地题库…'); recover(); }
+  }
+
+  function recover() {
+    if (recovering) return;
+    recovering = true;
+    var tries = 0;
+    (function step() {
+      ping(function (ok) {
+        if (ok) {
+          recovering = false;
+          boot(false);
+          var id = current;
+          if (id && !frameReady(id)) loadFrame(id, 0);
+          return;
+        }
+        tries++;
+        if (tries < 40) { setTimeout(step, 500); return; }
+        recovering = false;
+        boot(true, '本地题库暂时不可用，请点「重试」\n若多次无效，请退出 App 重新打开');
+      });
+    })();
+  }
+
+  function preloadOther(id) {
+    Object.keys(APPS).forEach(function (k) {
+      if (k === id) return;
+      var f = frameEl(k);
+      if (!f || f.dataset.started === '1') return;
+      f.dataset.started = '1';
+      loadFrame(k, 0);
+    });
+  }
+
   function openApp(id) {
     if (!APPS[id]) return;
     current = id;
 
     Object.keys(APPS).forEach(function (k) {
-      var f = document.getElementById('f-' + k);
-      if (k === id) {
-        if (!f.dataset.loaded) {
-          f.dataset.loaded = '1';
-          f.addEventListener('load', function () { applyInsets(k); syncBackground(k); });
-          f.src = APPS[k].src;
-        }
-        f.classList.add('on');
-        applyInsets(k);
-      } else {
-        f.classList.remove('on');
-      }
+      var f = frameEl(k);
+      if (!f) return;
+      if (k === id) f.classList.add('on'); else f.classList.remove('on');
     });
+
+    var target = frameEl(id);
+    target.dataset.started = '1';
+    if (!frameReady(id)) {
+      bootSoon();
+      loadFrame(id, 0);
+    } else {
+      boot(false);
+      applyInsets(id);
+      preloadOther(id);
+    }
 
     document.getElementById('home').classList.add('hidden');
     document.getElementById('stage').classList.add('on');
@@ -268,6 +418,25 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
     if (card) openApp(card.getAttribute('data-app'));
   });
   document.getElementById('btnHome').addEventListener('click', goHome);
+  document.getElementById('bootRetry').addEventListener('click', function () {
+    recovering = false;
+    boot(true, '正在恢复本地题库…');
+    recover();
+  });
+
+  // 从后台回到前台：App 内的本地服务可能已经被系统回收，先自检再决定是否重建页面
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    ping(function (ok) {
+      if (ok) {
+        if (current && !frameReady(current)) { bootSoon(); loadFrame(current, 0); }
+        else if (current) { boot(false); applyInsets(current); syncBackground(current); }
+      } else if (current) {
+        boot(true, '正在恢复本地题库…');
+        recover();
+      }
+    });
+  });
   document.querySelector('.sw').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button') : null;
     if (b) openApp(b.getAttribute('data-app'));

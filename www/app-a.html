@@ -660,7 +660,8 @@ VIEWS.practice=function(){
 function pCard(){
  let html='<div class="legend"><span><i class="a"></i>答对</span><span><i class="b"></i>答错</span><span><i class="d"></i>已背</span><span><i></i>未做</span><span><i class="c"></i>当前</span></div>';
  const cells=function(ids,start){return '<div class="qgrid">'+ids.map(function(id,k){const i=start+k;let cls='';const s=P.sess[id];
-  if(i===P.idx)cls='cur';else if(s)cls=s.ok?'ok':'bad';else{const r=S.rec[id];if(r&&r.a)cls=r.l?'ok':'bad';else if(S.seen[id])cls='seen'}
+  if(P.scope==='review'&&P.review){const rv=P.review.res[i];cls=rv===1?'ok':(rv===0?'bad':'');if(i===P.idx)cls+=' cur'}
+  else if(i===P.idx)cls='cur';else if(s)cls=s.ok?'ok':'bad';else{const r=S.rec[id];if(r&&r.a)cls=r.l?'ok':'bad';else if(S.seen[id])cls='seen'}
   return '<button class="qd '+cls+'" data-act="pGoto" data-i="'+i+'">'+(i+1)+'</button>'}).join('')+'</div>'};
  if(P.scope==='all'){let start=0;for(let i=1;i<=P.ids.length;i++){if(i===P.ids.length||Q[P.ids[i]-1].c!==Q[P.ids[start]-1].c){html+='<div class="sheet-label">'+esc(CHAPTERS[Q[P.ids[start]-1].c])+'</div>'+cells(P.ids.slice(start,i),start);start=i}}}
  else if(P.scope==='wrong'){html+='<div class="sheet-label">错题（按题库序号）</div>'+cells(P.ids,0)}
@@ -777,7 +778,10 @@ function examSubmit(auto){
 }
 
 function examView(){
- const q=Q[E.ids[E.idx]-1],total=E.ids.length,my=E.ans[E.idx]||[],opts=dispOpts(q);
+ const q=Q[E.ids[E.idx]-1],total=E.ids.length,opts=dispOpts(q);
+ // E.ans 存的是「原始选项序号」，渲染时再换算成当前打乱后的显示序号，否则勾选会错位
+ const perm=permFor(q),myOrig=E.ans[E.idx]||[];
+ const my=perm?myOrig.map(function(o){return perm.indexOf(o)}):myOrig;
  let body;
  if(q.t==='j'){
   body='<div class="judge">'+['正确','错误'].map(function(t,i){return optRow(i,(my.indexOf(i)>=0?'sel':''),'', (i===0?'✓ ':'✗ ')+t)}).join('')+'</div>';
@@ -907,7 +911,7 @@ document.addEventListener('keydown',function(e){
  if(layer.innerHTML)return;
  if(e.key==='Escape'){if(view==='practice')A.pBack();return}
  if(view==='practice'&&P){
-  const q=cur(),answered=!!P.sess[q.id],study=P.mode==='study'||P.scope==='review';
+  const q=cur(),study=P.mode==='study'||P.scope==='review',answered=!study&&!!sessOf(q);
   if(e.key==='ArrowRight'){e.preventDefault();A.pNav({i:P.idx+1});return}
   if(e.key==='ArrowLeft'){e.preventDefault();pGoto(P.idx-1);return}
   if(e.key==='Enter'){e.preventDefault();if(study||answered)A.pNav({i:P.idx+1});else if(q.t==='m'&&P.sel.length>=2)pAnswer(P.sel.slice());return}
