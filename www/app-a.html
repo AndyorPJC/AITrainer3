@@ -163,7 +163,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 /* practice */
 .pbar{height:3px;background:var(--line)}
 .pbar>i{display:block;height:100%;background:var(--pri);transition:width .25s}
-.pwrap{padding:14px 14px 16px}
+.pwrap{padding:14px 14px calc(78px + calc(env(safe-area-inset-bottom,0px) + var(--sab,0px)))}
 .qmeta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-bottom:12px}
 .qmeta .acc{margin-left:auto}
 .qstem{font-size:calc(var(--fs) + 1px);line-height:1.75;font-weight:500;word-break:break-word;white-space:pre-wrap}
@@ -201,9 +201,24 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 .mode-sw{display:flex;background:var(--card2);border-radius:10px;padding:3px;gap:2px;flex-shrink:0}
 .mode-sw button{padding:5px 10px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--sub)}
 .mode-sw button.on{background:var(--card);color:var(--pri);box-shadow:var(--shadow2)}
-.pbot{position:sticky;bottom:0;z-index:20;display:flex;gap:10px;padding:10px 14px calc(10px + calc(env(safe-area-inset-bottom,0px) + var(--sab,0px)));background:var(--card);border-top:1px solid var(--line)}
+.pbot{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;z-index:20;display:flex;gap:10px;padding:10px 14px calc(10px + calc(env(safe-area-inset-bottom,0px) + var(--sab,0px)));background:var(--card);border-top:1px solid var(--line)}
 .pbot .btn{flex:1}
 .pbot .mid{flex:0 0 96px}
+
+/* 轻交互 / 切换动画 */
+@keyframes viewIn{from{opacity:0}}
+#app.view-in{animation:viewIn .2s ease-out}
+@keyframes qInNext{from{opacity:0;transform:translateX(16px)}}
+@keyframes qInPrev{from{opacity:0;transform:translateX(-16px)}}
+.pwrap.in-next{animation:qInNext .22s cubic-bezier(.22,.9,.28,1)}
+.pwrap.in-prev{animation:qInPrev .22s cubic-bezier(.22,.9,.28,1)}
+@keyframes popIn{from{transform:scale(.975)}}
+.opt.sel,.opt.ok,.opt.bad,.opt.miss{animation:popIn .18s ease-out}
+@keyframes fbIn{from{opacity:0;transform:translateY(-6px)}}
+.fb{animation:fbIn .22s ease-out}
+.fb .redo{margin-left:8px;flex-shrink:0;font-size:12px;font-weight:700;padding:3px 10px;border-radius:8px;background:var(--card);color:var(--pri);box-shadow:var(--shadow2)}
+.resume,.exam-card,.menu-item,.qd,.tab,.qk,.g4{transition:transform .12s ease}
+.resume:active,.exam-card:active,.menu-item:active,.qd:active,.tab:active,.qk:active,.g4:active{transform:scale(.985)}
 .timer{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:8px;background:var(--card2);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
 .timer.low{background:var(--bad-l);color:var(--bad);animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.55}}
@@ -390,9 +405,10 @@ function dispOpts(q){const p=permFor(q);return p?p.map(i=>q.o[i]):q.o}
 function dispAns(q){if(q.t==='j')return [q.a?0:1];const p=permFor(q);return q.a.map(i=>p?p.indexOf(i):i).sort((a,b)=>a-b)}
 function ansText(q){return q.t==='j'?(q.a?'正确':'错误'):dispAns(q).map(i=>LETTERS[i]).join('、')}
 function bumpDaily(ok){const k=dayKey(new Date());const d=S.daily[k]||(S.daily[k]={a:0,c:0});d.a++;if(ok)d.c++}
-function recordAttempt(q,ok,noSave){
+function recordAttempt(q,ok,noSave,sel){
  const r=S.rec[q.id]||(S.rec[q.id]={a:0,c:0,s:0,l:0,t:0});
  r.a++;r.t=Date.now();if(ok){r.c++;r.s++;r.l=1}else{r.s=0;r.l=0}
+ if(sel&&sel.length)r.sel=sel.slice();
  bumpDaily(ok);
  let out=null;
  if(!ok){const w=S.wrong[q.id]||(S.wrong[q.id]={n:0,cs:0,t:0});w.n++;w.cs=0;w.t=Date.now();out='added'}
@@ -413,9 +429,16 @@ function confirmBox(o){return new Promise(function(res){confirmRes=res;layer.inn
 
 // ---- render ----
 const VIEWS={};
-function render(o){o=o||{};applySettings();document.body.classList.toggle('has-tab',view!=='practice'&&view!=='exam');
+let animCls='',lastView=null;
+function render(o){o=o||{};applySettings();
+ const vchg=view!==lastView;lastView=view;
+ document.body.classList.toggle('has-tab',view!=='practice'&&view!=='exam');
+ animCls=o.anim||'';
  let h='';try{h=VIEWS[view]()}catch(e){console.error(e);h='<div class="empty">页面渲染出错，请刷新页面</div>'}
- app.innerHTML=h;if(!o.keepScroll)window.scrollTo(0,0);
+ app.innerHTML=h;animCls='';
+ app.classList.remove('view-in');
+ if(vchg){void app.offsetWidth;app.classList.add('view-in')}
+ if(!o.keepScroll)window.scrollTo(0,0);
  if(o.fb){const f=$('#fb');if(f)setTimeout(function(){f.scrollIntoView({behavior:'smooth',block:'nearest'})},80)}
 }
 // ================= views: home / chapters / wrong / stats / exam list =================
@@ -546,6 +569,18 @@ function reviewStart(rec){
  NO_PERM=true;E=null;view='practice';closeLayer();render();
 }
 function cur(){return Q[P.ids[P.idx]-1]}
+// 取当前题的作答状态：本次会话里答过就用会话里的，否则从上一次记录恢复（跨天/重进 App 也保留）
+function sessOf(q){
+ if(!P)return null;
+ if(q.id in P.sess)return P.sess[q.id];
+ const r=S.rec[q.id];
+ if(!r||!r.a||!r.sel||!r.sel.length)return null;
+ const p=permFor(q);
+ const sel=r.sel.map(function(o){const k=p?p.indexOf(o):o;return k<0?o:k});
+ const s={sel:sel,ok:r.l===1,saved:1};
+ P.sess[q.id]=s;
+ return s;
+}
 function pSavePos(){if(!P)return;if(P.scope!=='wrong'&&P.scope!=='review')S.pos[P.scope]=P.idx}
 function pGoto(i){
  if(!P)return;i=+i;
@@ -555,12 +590,14 @@ function pGoto(i){
   else toast('已经是最后一题了');
   return;
  }
- P.idx=i;P.sel=[];pSavePos();save();render();
+ const dir=i>P.idx?1:(i<P.idx?-1:0);
+ P.idx=i;P.sel=[];pSavePos();save();
+ render(dir?{anim:dir>0?'in-next':'in-prev'}:null);
 }
 function pAnswer(sel){
- const q=cur();const ok=q.t==='j'?sel[0]===(q.a?0:1):same(sel,dispAns(q));
+ const q=cur();const p=permFor(q);const ok=q.t==='j'?sel[0]===(q.a?0:1):same(sel,dispAns(q));
  P.sess[q.id]={sel:sel.slice(),ok:ok};
- const res=recordAttempt(q,ok);
+ const res=recordAttempt(q,ok,false,p?sel.map(function(i){return p[i]}):sel.slice());
  if(P.scope==='wrong'&&res==='removed'){P.ids=P.ids.filter(function(x){return x!==q.id});if(P.idx>=P.ids.length&&P.idx>0)P.idx--}
  if(!P.ids.length){ // last wrong item eliminated -> nothing left to practise
   toast('错题已全部消除，太棒了！');P=null;view='wrong';render();return;
@@ -576,7 +613,7 @@ VIEWS.practice=function(){
  if(!P||!P.ids.length){view=(P&&P.scope==='wrong')?'wrong':'home';P=null;return VIEWS[view]()}
  const q=cur(),review=P.scope==='review',study=P.mode==='study'||review;
  const st=scopeStats(P.ids),total=P.ids.length,first=P.idx===0,last=P.idx===total-1;
- const sess=P.sess[q.id],answered=!!sess;
+ const sess=study?P.sess[q.id]:sessOf(q),answered=!!sess;
  const r=S.rec[q.id];const acc=r&&r.a?Math.round(r.c/r.a*100):null;
  const hist=acc===null?(S.seen[q.id]?'已背过':''):((r.l?'最近答对':'最近答错')+(r.a>1?' · 答过 '+r.a+' 次':'')+' · 正确率 '+acc+'%');
  const correctSet=dispAns(q),opts=dispOpts(q),isRight=function(i){return correctSet.indexOf(i)>=0};
@@ -602,7 +639,7 @@ VIEWS.practice=function(){
   else if(study)head='本题答案：'+ansText(q);
   else head=sess.ok?'回答正确':'回答错误';
   const bad=review?P.review.res[P.idx]!==1:(answered?!sess.ok:false);
-  fb='<div class="fb '+(bad?'fb-bad':'fb-ok')+'" id="fb">'+icon(bad?'x':'check')+'<span>'+head+'</span><span class="ans">答案 '+ansText(q)+'</span></div>';
+  fb='<div class="fb '+(bad?'fb-bad':'fb-ok')+'" id="fb">'+icon(bad?'x':'check')+'<span>'+head+'</span><span class="ans">答案 '+ansText(q)+'</span>'+(sess&&sess.saved?'<button class="redo" data-act="pRedo">重做</button>':'')+'</div>';
  }
  const expl=(study||answered)?'<div class="expl"><h4>'+icon('bulb','sm')+'答案解析</h4><p>'+esc(q.e)+'</p></div>':'';
  const title=review?('试卷回顾 · '+esc(P.review.name||'')):scopeName(P.scope);
@@ -610,13 +647,12 @@ VIEWS.practice=function(){
  const modeSw=review?'<span style="width:42px"></span>':'<div class="mode-sw"><button class="'+(P.mode==='answer'?'on':'')+'" data-act="pMode" data-v="answer">答题</button><button class="'+(P.mode==='study'?'on':'')+'" data-act="pMode" data-v="study">背题</button></div>';
  const menuBtn=review?'':'<button class="icon-btn" data-act="pMenu" aria-label="更多">'+icon('more')+'</button>';
  let bottom;
- if(review||study)bottom='<div class="pbot"><button class="btn btn-ghost" data-act="pNav" data-i="'+(P.idx-1)+'"'+(first?' disabled':'')+'>上一题</button><button class="btn btn-ghost mid" data-act="pCard">'+icon('grid')+'</button><button class="btn btn-pri" data-act="pNav" data-i="'+(P.idx+1)+'"'+(last?' disabled':'')+'>下一题</button></div>';
- else if(!answered)bottom='<div class="pbot"><button class="btn btn-ghost" data-act="pNav" data-i="'+(P.idx-1)+'"'+(first?' disabled':'')+'>上一题</button><button class="btn btn-ghost mid" data-act="pCard">'+icon('grid')+'</button><button class="btn btn-out" data-act="pSkip" data-i="'+(P.idx+1)+'"'+(last?' disabled':'')+'>跳过</button></div>';
- else bottom='<div class="pbot"><button class="btn btn-ghost" data-act="pNav" data-i="'+(P.idx-1)+'"'+(first?' disabled':'')+'>上一题</button><button class="btn btn-ghost mid" data-act="pCard">'+icon('grid')+'</button><button class="btn '+(last?'btn-ghost':'btn-pri')+'" data-act="pNav" data-i="'+(P.idx+1)+'">'+(last?'已是最后一题':'下一题')+'</button></div>';
+ if(review||study||answered)bottom='<div class="pbot"><button class="btn btn-ghost" data-act="pNav" data-i="'+(P.idx-1)+'"'+(first?' disabled':'')+'>上一题</button><button class="btn btn-ghost mid" data-act="pCard">'+icon('grid')+'</button><button class="btn '+(last?'btn-ghost':'btn-pri')+'" data-act="pNav" data-i="'+(P.idx+1)+'">'+(last?'已是最后一题':'下一题')+'</button></div>';
+ else bottom='<div class="pbot"><button class="btn btn-ghost" data-act="pNav" data-i="'+(P.idx-1)+'"'+(first?' disabled':'')+'>上一题</button><button class="btn btn-ghost mid" data-act="pCard">'+icon('grid')+'</button><button class="btn btn-out" data-act="pNav" data-i="'+(P.idx+1)+'"'+(last?' disabled':'')+'>下一题</button></div>';
  const wrongTag=review?'':(S.wrong[q.id]?'<span class="chip" style="background:var(--bad-l);color:var(--bad)">错题 '+S.wrong[q.id].n+'次</span>':'');
  return '<div class="topbar"><button class="icon-btn" data-act="pBack" aria-label="返回">'+icon('back')+'</button><div class="tb-title" style="text-align:left;padding-left:4px">'+title+'<small>'+sub+'</small></div>'+modeSw+menuBtn+'</div>'
  +'<div class="pbar"><i style="width:'+((P.idx+1)/total*100)+'%"></i></div>'
- +'<div class="pwrap"><div class="qmeta">'+chip(q.t)+'<span class="chip chip-c">'+esc(CHAPTERS[q.c])+'</span><span>题库第 '+q.id+' 题</span>'+wrongTag+(hist?'<span class="acc">'+hist+'</span>':'')+'</div>'
+ +'<div class="pwrap'+(animCls?' '+animCls:'')+'"><div class="qmeta">'+chip(q.t)+'<span class="chip chip-c">'+esc(CHAPTERS[q.c])+'</span><span>题库第 '+q.id+' 题</span>'+wrongTag+(hist?'<span class="acc">'+hist+'</span>':'')+'</div>'
  +'<div class="qstem">'+esc(q.q)+'</div>'+body+fb+expl+'</div>'+bottom;
 };
 
@@ -672,7 +708,9 @@ function examNav(i){
  if(!E||E.done)return;i=+i;
  if(i<0)return;
  if(i>=E.ids.length){examSubmit();return}
- E.idx=i;snapSave();render();
+ const dir=i>E.idx?1:(i<E.idx?-1:0);
+ E.idx=i;snapSave();
+ render(dir?{anim:dir>0?'in-next':'in-prev'}:null);
 }
 function examPick(di){
  if(!E||E.done)return;
@@ -725,7 +763,7 @@ function examSubmit(auto){
    if(ansd)ok=q.t==='j'?(a[0]===0)===q.a:same(a,q.a);
    res.push(ansd?(ok?1:0):-1);recAns[i]=a;
    if(ok)correct++;else if(ansd)wrong++;
-   if(ansd)recordAttempt(q,ok,true);
+   if(ansd)recordAttempt(q,ok,true,a);
   });
   const score=Math.round(correct/total*1000)/10;
   E.result={score:score,correct:correct,wrong:wrong,res:res,un:un};
@@ -749,7 +787,7 @@ function examView(){
  }
  return '<div class="topbar"><button class="icon-btn" data-act="examExit" aria-label="退出">'+icon('x')+'</button><div class="tb-title">'+esc(E.cfg.name)+'<small>第 '+(E.idx+1)+' / '+total+' 题 · 已答 '+answeredCount()+' 题</small></div><span class="timer'+(E.left<=300?' low':'')+'" id="timer">'+icon('clock','sm')+fmtTime(E.left)+'</span></div>'
  +'<div class="pbar"><i style="width:'+((E.idx+1)/total*100)+'%"></i></div>'
- +'<div class="pwrap"><div class="qmeta">'+chip(q.t)+'<span class="chip chip-c">'+esc(CHAPTERS[q.c])+'</span>'+(E.marks[E.idx]?'<span class="chip" style="background:var(--warn-l);color:var(--orange-t)">已标记</span>':'')+'</div>'
+ +'<div class="pwrap'+(animCls?' '+animCls:'')+'"><div class="qmeta">'+chip(q.t)+'<span class="chip chip-c">'+esc(CHAPTERS[q.c])+'</span>'+(E.marks[E.idx]?'<span class="chip" style="background:var(--warn-l);color:var(--orange-t)">已标记</span>':'')+'</div>'
  +'<div class="qstem">'+esc(q.q)+'</div>'+body+examCardHtml()+'</div>'
  +'<div class="pbot"><button class="btn btn-ghost" data-act="examNav" data-i="'+(E.idx-1)+'"'+(E.idx===0?' disabled':'')+'>上一题</button><button class="btn '+(E.marks[E.idx]?'btn-out':'btn-ghost')+' mid" data-act="examMark">'+(E.marks[E.idx]?'★ 已标记':'☆ 标记')+'</button><button class="btn '+(E.idx===total-1?'btn-pri':'btn-out')+'" data-act="examNav" data-i="'+(E.idx+1)+'">'+(E.idx===total-1?'交卷':'下一题')+'</button></div>';
 }
@@ -815,9 +853,9 @@ const A={
  pBack:function(){if(!P)return;const sc=P.scope;pSavePos();if(sc!=='wrong')save();P=null;NO_PERM=false;view=sc==='review'?'exam':(sc==='wrong'?'wrong':(sc==='all'?'home':'chapters'));render()},
  pNav:function(d){if(P&&(P.mode==='study'||P.scope==='review')){const q=cur();if(!S.seen[q.id])S.seen[q.id]=1}pGoto(d.i)},
  pGoto:function(d){closeLayer();pGoto(d.i)},
- pSkip:function(d){pGoto(d.i)},
+ pRedo:function(){if(!P)return;const q=cur();P.sess[q.id]=null;P.sel=[];render({keepScroll:true})},
  pMode:function(d){if(!P)return;P.mode=d.v;P.sel=[];closeLayer();render()},
- pShuffle:function(){S.settings.shuffle=true;Object.keys(PERM).forEach(function(k){delete PERM[k]});save();closeLayer();render();toast('已重新打乱选项')},
+ pShuffle:function(){S.settings.shuffle=true;Object.keys(PERM).forEach(function(k){delete PERM[k]});if(P)P.sess={};save();closeLayer();render();toast('已重新打乱选项')},
  pRestart:function(){P.idx=0;P.sel=[];pSavePos();save();closeLayer();render();toast('已从第 1 题开始')},
  pRemoveWrong:function(d){delete S.wrong[+d.id];save();closeLayer();render();toast('已移出错题本')},
  pAddWrong:function(d){const id=+d.id;S.wrong[id]={n:1,cs:0,t:Date.now()};save();closeLayer();render();toast('已加入错题本')},
