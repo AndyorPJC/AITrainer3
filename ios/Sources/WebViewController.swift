@@ -43,7 +43,7 @@ final class WebViewController: UIViewController {
         self.webView = webView
 
         NotificationCenter.default.addObserver(self,
-                                               selector: #selector(appDidBecomeActive),
+                                               selector: #selector(appDidBecomeActive(_:)),
                                                name: UIApplication.didBecomeActiveNotification,
                                                object: nil)
 
@@ -68,7 +68,7 @@ final class WebViewController: UIViewController {
     }
 
     /// App 长时间在后台时，iOS 可能回收本地监听 socket；回到前台先重建再决定是否重载页面。
-    @objc private func appDidBecomeActive() {
+    @objc private func appDidBecomeActive(_ note: Notification) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let port = LocalWebServer.shared.ensureRunning()
             DispatchQueue.main.async {
