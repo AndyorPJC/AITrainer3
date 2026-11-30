@@ -1,5 +1,9 @@
 name: AITrainer3
 
+# 说明：编译在 GitHub 托管的 macOS runner 上完成。
+# 若 Actions 里显示 job 被 cancelled 且 steps=0，通常是排队 15 分钟没抢到机器被系统取消，
+# 重新推送一次或从 Actions 页面 Re-run 即可，与代码无关。
+
 options:
   bundleIdPrefix: com.aitrainer
   deploymentTarget:
