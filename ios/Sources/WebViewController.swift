@@ -25,6 +25,12 @@ final class WebViewController: UIViewController {
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
 
+        // 网页发现本地服务失联时可主动请求原生重建（见 index.html 的 recover）。
+        // 用弱引用的中转对象转发，避免 WKUserContentController 与控制器互相持有。
+        let userContentController = WKUserContentController()
+        userContentController.add(WeakScriptMessageHandler(self), name: "repair")
+        configuration.userContentController = userContentController
+
         let webView = WKWebView(frame: view.bounds, configuration: configuration)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.navigationDelegate = self
@@ -187,6 +193,42 @@ final class WebViewController: UIViewController {
         let controller = UIAlertController(title: title, message: message, preferredStyle: .alert)
         controller.addAction(UIAlertAction(title: "好", style: .default))
         present(controller, animated: true)
+    }
+}
+
+// MARK: - 网页 → 原生：请求修复本地服务
+
+/// WKUserContentController 会强持有 message handler，
+/// 这里包一层弱引用，避免 WebViewController 永远不释放。
+private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+    private weak var target: WKScriptMessageHandler?
+
+    init(_ target: WKScriptMessageHandler) {
+        self.target = target
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        target?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+extension WebViewController: WKScriptMessageHandler {
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard message.name == "repair" else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let port = LocalWebServer.shared.ensureRunning()
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if port != nil, self.errorView != nil {
+                    self.autoRetryCount = 0
+                    self.hideError()
+                    self.loadShell()
+                }
+            }
+        }
     }
 }
 
