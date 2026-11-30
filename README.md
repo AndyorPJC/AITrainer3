@@ -166,6 +166,15 @@ AITrainer3-unsigned.ipa
 > 如果新文件里没有 `var(--sab,0px)`，底部标签栏会贴到屏幕最下沿（Home 指示条压住文字）；
 > 反之如果在外层 iframe 上再加 `padding-bottom`，就会空出两条安全区（多一条白边）。
 
+> **改答题逻辑时注意（选项打乱）**：选项顺序每次启动都会重新随机，所以**任何要保存的作答都必须存“原始选项序号”**。
+> `S.rec[id].sel`、`S.exams[].ans`、`S.snap.ans` 存的都是原始序号，只在渲染时用 `permFor()` / `dispAns()` 换算成显示序号。
+> 两者混用会出现“勾选跑到别的选项上”“回顾时自己的答案对不上”这类问题。
+
+> **本地服务（白屏 / 127.0.0.1 报错）**：网页由 App 内置的 `127.0.0.1` 服务提供，见 `ios/Sources/LocalWebServer.swift`。
+> 端口必须固定（origin 含端口，换端口等于换网站，localStorage 里的进度会“消失”）。
+> 服务被系统回收时会自动在原端口重建；`index.html` 在 iframe 加载失败时会重试，
+> 并通过 `webkit.messageHandlers.repair` 请原生立即重建服务，恢复后自动重新加载，不会再停留在浏览器的错误页上。
+
 ---
 
 ## 六、常见问题
