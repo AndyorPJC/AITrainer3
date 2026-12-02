@@ -165,6 +165,9 @@ AITrainer3-unsigned.ipa
 > `calc(env(safe-area-inset-bottom,0px) + var(--sab,0px))`，`--sab` 由 `index.html` 动态算好再注入。
 > 如果新文件里没有 `var(--sab,0px)`，底部标签栏会贴到屏幕最下沿（Home 指示条压住文字）；
 > 反之如果在外层 iframe 上再加 `padding-bottom`，就会空出两条安全区（多一条白边）。
+> 顶部同理：外壳顶栏已经占掉刘海安全区，iframe 里不能再直接用 `env(safe-area-inset-top)`，
+> 否则内容会被顶下去一大截。`index.html` 会注入内层实测值 `--sat`，页面写成
+> `max(0px, calc(env(safe-area-inset-top,0px) - var(--sat,0px)))` 即可抵消。
 
 > **改答题逻辑时注意（选项打乱）**：选项顺序每次启动都会重新随机，所以**任何要保存的作答都必须存“原始选项序号”**。
 > `S.rec[id].sel`、`S.exams[].ans`、`S.snap.ans` 存的都是原始序号，只在渲染时用 `permFor()` / `dispAns()` 换算成显示序号。

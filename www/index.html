@@ -215,9 +215,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 
   // iframe 里的 env(safe-area-inset-bottom) 在不同 iOS 上可能是 0，也可能继承外层值，
   // 所以这里只补「外层 − 内层」的差额，保证标签栏下方只留一份安全区
-  function measureInset(doc) {
+  function measureInset(doc, edge) {
     var probe = doc.createElement('div');
-    probe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+    var bottom = edge !== 'top';
+    probe.style.cssText = 'position:fixed;left:0;' + (bottom ? 'bottom' : 'top') + ':0;width:1px;height:env(safe-area-inset-' + (bottom ? 'bottom' : 'top') + ',0px);visibility:hidden;pointer-events:none';
     doc.documentElement.appendChild(probe);
     var h = probe.getBoundingClientRect().height;
     doc.documentElement.removeChild(probe);
@@ -230,10 +231,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
     try {
       var doc = f.contentDocument;
       if (!doc || !doc.documentElement) return;
-      var outer = measureInset(document);
-      var inner = measureInset(doc);
+      var outer = measureInset(document, 'bottom');
+      var inner = measureInset(doc, 'bottom');
       var extra = Math.max(0, outer - inner);
       doc.documentElement.style.setProperty('--sab', extra + 'px');
+      // 顶部同理：外壳顶栏已经占掉刘海安全区，iframe 里再继承一份就会多出一条空白。
+      // 把内层实测值交给页面，页面用 env() 减去它，结果恒为 0。
+      doc.documentElement.style.setProperty('--sat', measureInset(doc, 'top') + 'px');
     } catch (e) {}
   }
 
