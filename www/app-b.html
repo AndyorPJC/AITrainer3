@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f2f5fb">
 <meta name="color-scheme" content="light">
-<meta name="description" content="人工智能训练师三级理论题库离线刷题系统：1081 道题、专项练习、错题本、模拟考试与学习总结。">
+<meta name="description" content="人工智能训练师三级理论题库离线刷题系统：专项练习、错题本、模拟考试与学习总结。">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>深圳 AI训练师三级 · 刷题助手</title>
@@ -1514,7 +1514,7 @@ function renderHome() {
       <div class="greet">
         <div class="eyebrow">AI TRAINER · LEVEL 3</div>
         <h1>${greeting()}，<span class="accent">训练师</span></h1>
-        <div class="date">${todayLabel} · 深圳 · 理论题库 1081 题</div>
+        <div class="date">${todayLabel} · 深圳 · 理论题库 ${BANK.length} 题</div>
       </div>
       <button class="avatar" data-action="go" data-view="report" aria-label="学习总结">AI</button>
     </header>
@@ -2120,9 +2120,9 @@ function renderExam() {
     <section class="exam-hero">
       <div class="eh-top"><span class="eh-kicker">MOCK EXAM · LEVEL 3</span><span class="pill" style="background:rgba(255,255,255,.1);color:#ffdca0;border:1px solid rgba(255,255,255,.12)">60 分及格</span></div>
       <h2>全真模拟考试</h2>
-      <p>从 1081 道题库中随机组卷，每次题目都不同。交卷后自动判分，并生成逐题解析。</p>
+      <p>从 ${BANK.length} 道题库中随机组卷，每次题目都不同。交卷后自动判分，并生成逐题解析。</p>
       <div class="exam-meta">
-        <div class="em-cell"><b>190</b><small>总题数</small></div>
+        <div class="em-cell"><b>${EXAM_BLUEPRINT.j + EXAM_BLUEPRINT.s + EXAM_BLUEPRINT.m}</b><small>总题数</small></div>
         <div class="em-cell"><b>90</b><small>分钟</small></div>
         <div class="em-cell"><b>100</b><small>总分</small></div>
       </div>
@@ -2548,7 +2548,7 @@ function renderReport() {
       <input type="file" id="importFile" accept=".json,application/json" hidden>
     </div>
 
-    <div class="report-foot">深圳 AI 训练师三级 · 理论刷题系统<br>离线运行 · 题库 1081 题 · 记录保存在本机</div>`;
+    <div class="report-foot">深圳 AI 训练师三级 · 理论刷题系统<br>离线运行 · 题库 ${BANK.length} 题 · 记录保存在本机</div>`;
 }
 
 /* ============================================================

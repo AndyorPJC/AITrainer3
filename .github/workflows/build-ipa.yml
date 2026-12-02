@@ -7,6 +7,8 @@ on:
     paths:
       - 'www/**'
       - 'ios/**'
+      - 'data/**'
+      - 'scripts/**'
       - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
 
@@ -26,6 +28,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # 只做校验，不写文件：拦截删题、改答案、调换选项顺序等会破坏学习记录的改动
+      - name: Validate question bank
+        run: node scripts/build-bank.mjs
 
       - name: Show toolchain
         run: |

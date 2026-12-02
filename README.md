@@ -31,6 +31,7 @@ AITrainer3/
 │  ├─ manifest.webmanifest     PWA 用（网页版）
 │  ├─ sw.js                    PWA 离线缓存（网页版）
 │  └─ icons/                   网页图标
+├─ data/                       题库母本、ID 映射与更新流程（见 data/README.md）
 ├─ ios/                        原生壳（Xcode 工程，用 XcodeGen 生成）
 │  ├─ project.yml              工程描述文件
 │  ├─ Info.plist               App 名称、权限、启动屏
@@ -41,6 +42,7 @@ AITrainer3/
 │     ├─ LocalWebServer.swift      本地 127.0.0.1 静态服务
 │     └─ Assets.xcassets/          App 图标
 ├─ scripts/make-icons.ps1      重新生成图标（Windows PowerShell）
+├─ scripts/build-bank.mjs      题库生成与校验（只追加 / 不删除 / 不重排）
 └─ .github/workflows/
    ├─ build-ipa.yml            ★ 云端编译出 IPA
    └─ pages.yml                可选：把网页版发布到 GitHub Pages
@@ -152,6 +154,7 @@ AITrainer3-unsigned.ipa
 
 | 想改什么 | 改哪里 |
 |---|---|
+| 题库内容（加题 / 改题） | 改 `data/question-bank.json` 后跑 `node scripts/build-bank.mjs --write`，详见 `data/README.md` |
 | 换题库 / 换界面 | 直接替换 `www/app-a.html`、`www/app-b.html` |
 | 首页文案、卡片名称 | `www/index.html` 里的 `APPS` 对象和卡片文字 |
 | 手机上的 App 名称 | `ios/Info.plist` 的 `CFBundleDisplayName` |
@@ -168,6 +171,10 @@ AITrainer3-unsigned.ipa
 > 顶部同理：外壳顶栏已经占掉刘海安全区，iframe 里不能再直接用 `env(safe-area-inset-top)`，
 > 否则内容会被顶下去一大截。`index.html` 会注入内层实测值 `--sat`，页面写成
 > `max(0px, calc(env(safe-area-inset-top,0px) - var(--sat,0px)))` 即可抵消。
+
+> **更新题库时注意（只追加 / 不删除 / 不重排）**：学习记录只按题目数字 ID 关联，不保存题干和选项。
+> 追加新题必须接在末尾；改答案、改选项顺序、删除或中间插入都会让旧记录失真，生成器会直接拦截。
+> 题库母本、ID 映射和完整流程见 `data/README.md`。
 
 > **改答题逻辑时注意（选项打乱）**：选项顺序每次启动都会重新随机，所以**任何要保存的作答都必须存“原始选项序号”**。
 > `S.rec[id].sel`、`S.exams[].ans`、`S.snap.ans` 存的都是原始序号，只在渲染时用 `permFor()` / `dispAns()` 换算成显示序号。

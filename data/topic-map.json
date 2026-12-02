@@ -1,0 +1,67 @@
+{
+  "职业道德": {
+    "appAChapter": 0,
+    "appBCat": "ethics",
+    "appBGroup": "敬业与诚信"
+  },
+  "法规与安全": {
+    "appAChapter": 3,
+    "appBCat": "law",
+    "appBGroup": "劳动法规"
+  },
+  "计算机与网络": {
+    "appAChapter": 1,
+    "appBCat": "computer",
+    "appBGroup": "计算机基础"
+  },
+  "数据采集处理": {
+    "appAChapter": 4,
+    "appBCat": "data",
+    "appBGroup": "数据清洗"
+  },
+  "数据标注": {
+    "appAChapter": 7,
+    "appBCat": "annotation",
+    "appBGroup": "标注类型"
+  },
+  "机器学习": {
+    "appAChapter": 12,
+    "appBCat": "ml",
+    "appBGroup": "机器学习算法"
+  },
+  "数据分析": {
+    "appAChapter": 13,
+    "appBCat": "analysis",
+    "appBGroup": "统计分析"
+  },
+  "人机交互": {
+    "appAChapter": 15,
+    "appBCat": "hci",
+    "appBGroup": "交互设计"
+  },
+  "语音与多媒体": {
+    "appAChapter": 16,
+    "appBCat": "media",
+    "appBGroup": "语音识别"
+  },
+  "项目与运维": {
+    "appAChapter": 11,
+    "appBCat": "project",
+    "appBGroup": "系统运维与测试"
+  },
+  "培训与指导": {
+    "appAChapter": 17,
+    "appBCat": "training",
+    "appBGroup": "培训与教学"
+  },
+  "AI与综合": {
+    "appAChapter": 12,
+    "appBCat": "ai",
+    "appBGroup": "人工智能基础"
+  },
+  "综合知识": {
+    "appAChapter": 5,
+    "appBCat": "general",
+    "appBGroup": "综合知识"
+  }
+}
