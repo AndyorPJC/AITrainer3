@@ -213,8 +213,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
     }
   }
 
-  // iframe 里的 env(safe-area-inset-bottom) 在不同 iOS 上可能是 0，也可能继承外层值，
-  // 所以这里只补「外层 − 内层」的差额，保证标签栏下方只留一份安全区
+  // 安全区约定：--sab 补底部「外层 − 内层」的差额，--sat 抵消顶部被 iframe 继承的刘海高度。
+  // iframe 里的 env(safe-area-inset-*) 在不同 iOS 上可能是 0，也可能继承外层值，不能直接用。
   function measureInset(doc, edge) {
     var probe = doc.createElement('div');
     var bottom = edge !== 'top';
